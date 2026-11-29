@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "repo-mind": {
+      "type": "stdio",
+      "command": "mcp-repo-mind",
+      "args": ["--root", "${CLAUDE_PROJECT_DIR:-.}"]
+    }
+  }
+}

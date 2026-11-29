@@ -1,0 +1,9 @@
+{
+  "context_servers": {
+    "repo-mind": {
+      "command": "mcp-repo-mind",
+      "args": ["--root", "/absolute/path/to/your/project"],
+      "env": {}
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "repo-mind": {
+      "type": "stdio",
+      "command": "mcp-repo-mind",
+      "args": [],
+      "tools": ["*"]
+    }
+  }
+}

@@ -1,0 +1,9 @@
+# Build settings shared by every developer and CI job.
+
+# MSVC targets link the C runtime statically, so the released .exe runs on
+# machines without the Visual C++ Redistributable. The cc crate sees the
+# crt-static target feature and compiles the bundled C code (SQLite,
+# Tree-sitter grammars) with /MT to match.
+# Note: a RUSTFLAGS environment variable replaces these flags entirely.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
