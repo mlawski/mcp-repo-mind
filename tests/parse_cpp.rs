@@ -134,3 +134,21 @@ fn calls_of_every_shape() {
     assert_eq!(find("make", line_of("make<int>")), Some(RefKind::Call));
     assert_eq!(find("Base", line_of("public Base")), Some(RefKind::Type));
 }
+
+#[test]
+fn repeated_references_on_one_line_keep_distinct_columns() {
+    let source = "void f() {\n  consume(value, value);\n}\n";
+    let parsed = parse_source(Lang::Cpp, source).unwrap();
+    assert!(!parsed.has_errors);
+    let refs: Vec<_> = parsed.refs.iter().filter(|r| r.name == "value").collect();
+    assert_eq!(refs.len(), 2);
+    assert_ne!(refs[0].column, refs[1].column);
+    let line_text = source.lines().nth(1).unwrap();
+    for r in &refs {
+        assert!(
+            line_text[r.column - 1..].starts_with("value"),
+            "column {} does not point at `value`",
+            r.column
+        );
+    }
+}

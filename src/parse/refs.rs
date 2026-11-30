@@ -38,7 +38,7 @@ pub fn collect_refs(
     calls: &HashSet<usize>,
 ) -> Vec<Ref> {
     let mut refs = Vec::new();
-    let mut seen: HashSet<(String, usize)> = HashSet::new();
+    let mut seen: HashSet<(String, usize, usize)> = HashSet::new();
     walk_tree(root, |node| {
         if !node.is_named() || !spec.ident_kinds.contains(&node.kind()) {
             return;
@@ -55,7 +55,8 @@ pub fn collect_refs(
         }
         let position = node.start_position();
         let line = position.row + 1;
-        if !seen.insert((name.to_string(), line)) {
+        let column = position.column + 1;
+        if !seen.insert((name.to_string(), line, column)) {
             return;
         }
         let kind = if calls.contains(&start) {
@@ -68,7 +69,7 @@ pub fn collect_refs(
         refs.push(Ref {
             name: name.to_string(),
             line,
-            column: position.column + 1,
+            column,
             kind,
         });
     });
