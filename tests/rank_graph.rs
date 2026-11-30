@@ -66,4 +66,34 @@ fn every_definer_gets_an_edge() {
         .map(|e| (e.from, e.to))
         .collect();
     assert_eq!(edges, [(2, 0), (2, 1)]);
+    let weights: Vec<f64> = reference_edges(&index)
+        .iter()
+        .map(|edge| edge.weight)
+        .collect();
+    assert_eq!(weights, [0.5, 0.5]);
+}
+
+#[test]
+fn ambiguous_names_do_not_multiply_total_reference_weight() {
+    let index = common::index_of(&[
+        ("a.py", "def run():\n    pass\n\ndef run():\n    pass\n"),
+        ("b.py", "def run():\n    pass\n"),
+        ("c.py", "run()\nrun()\nrun()\nrun()\n"),
+    ]);
+    let edges = reference_edges(&index);
+    assert_eq!(edges.len(), 2);
+    assert!(edges.iter().all(|edge| (edge.weight - 1.0).abs() < 1e-12));
+    assert!((edges.iter().map(|edge| edge.weight).sum::<f64>() - 2.0).abs() < 1e-12);
+}
+
+#[test]
+fn local_definitions_keep_their_share_without_creating_self_edges() {
+    let index = common::index_of(&[
+        ("a.py", "def run():\n    pass\n\nrun()\n"),
+        ("b.py", "def run():\n    pass\n"),
+    ]);
+    let edges = reference_edges(&index);
+    assert_eq!(edges.len(), 1);
+    assert_eq!((edges[0].from, edges[0].to), (0, 1));
+    assert_eq!(edges[0].weight, 0.5);
 }

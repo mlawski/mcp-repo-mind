@@ -9,12 +9,13 @@ use super::args::{clamp_or, parse_args};
 use super::registry::{Behavior, Tool, ToolError, ToolSpec};
 use super::shared::{LoadedFile, load_file, name_parts, qualified_matches, scope_arg, snippet};
 use crate::context::AppContext;
-use crate::index::in_scope;
+use crate::index::{Index, in_scope};
 use crate::parse::{Def, RefKind};
 use crate::render::line_label;
 
 pub const DEFAULT_RESULTS: usize = 50;
 pub const MAX_RESULTS: usize = 500;
+const MAX_CANDIDATES: usize = 10;
 
 pub struct FindReferencesTool {
     ctx: Arc<AppContext>,
@@ -42,8 +43,9 @@ impl Tool for FindReferencesTool {
             title: "Find references",
             description: "Call sites and usages of a symbol across the workspace as \
                           path:line:col kind in Enclosing: source line. Matches by identifier \
-                          name (last segment of Type::method); include_definitions also lists \
-                          where it is defined.",
+                          name (last segment of Type::method), not resolved bindings. Reports \
+                          ambiguous names with candidate definitions; path filters usage sites, \
+                          not candidate definitions. include_definitions also lists definitions.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -130,6 +132,7 @@ impl Tool for FindReferencesTool {
         }
 
         let mut out = String::new();
+        push_matching_notes(&mut out, &index, &parts);
         if with_defs {
             if defs_found == 0 {
                 out.push_str(&format!(
@@ -163,6 +166,51 @@ impl Tool for FindReferencesTool {
             out.push_str(&refs_out);
         }
         Ok(out)
+    }
+}
+
+fn push_matching_notes(out: &mut String, index: &Index, parts: &[&str]) {
+    let name = parts[parts.len() - 1];
+    if parts.len() > 1 {
+        out.push_str(&format!(
+            "Note: '{}' is searched as identifier '{name}'; receiver types and lexical bindings \
+             are not resolved. Qualification only filters listed definitions.\n",
+            parts.join("::")
+        ));
+    }
+    let candidates: Vec<_> = index
+        .defs_named(name)
+        .iter()
+        .copied()
+        .filter(|&id| index.def(id).kind.defines_name())
+        .collect();
+    if candidates.len() > 1 {
+        out.push_str(&format!(
+            "Ambiguous identifier '{name}': {} indexed definitions across the workspace. \
+             Usages are name matches, not resolved bindings.\n",
+            candidates.len()
+        ));
+        for &id in candidates.iter().take(MAX_CANDIDATES) {
+            let def = index.def(id);
+            out.push_str(&format!(
+                "  {}:{} {} {}\n",
+                index.files[id.file].rel,
+                line_label(&def.span),
+                def.kind.name(),
+                def.qualified
+            ));
+        }
+        if candidates.len() > MAX_CANDIDATES {
+            out.push_str(&format!(
+                "  ({} more definitions; use search_symbols with path to inspect)\n",
+                candidates.len() - MAX_CANDIDATES
+            ));
+        }
+    }
+    if index.truncated || index.skipped_large > 0 {
+        out.push_str(
+            "Note: the index is incomplete; additional definitions or usages may exist.\n",
+        );
     }
 }
 

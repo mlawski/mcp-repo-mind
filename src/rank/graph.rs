@@ -41,6 +41,7 @@ fn is_specific(name: &str) -> bool {
 }
 
 /// All reference edges of `index`, in deterministic order (by `from`, then name, then `to`).
+/// A name's weight is shared among defining files, not multiplied by ambiguous matches.
 pub fn reference_edges(index: &Index) -> Vec<NameEdge<'_>> {
     let mut definers: HashMap<&str, (Vec<usize>, f64)> = HashMap::new();
     for (name, ids) in index.names() {
@@ -62,7 +63,7 @@ pub fn reference_edges(index: &Index) -> Vec<NameEdge<'_>> {
             let Some((targets, multiplier)) = definers.get(reference.name.as_str()) else {
                 continue;
             };
-            let weight = multiplier * f64::from(reference.count).sqrt();
+            let weight = multiplier * f64::from(reference.count).sqrt() / targets.len() as f64;
             for &to in targets.iter().filter(|&&to| to != from) {
                 edges.push(NameEdge {
                     from,

@@ -53,6 +53,7 @@ fn top_level_sites_have_no_enclosing_definition() {
 fn definitions_honor_qualified_names_and_scope() {
     let dir = repo();
     let expected = "\
+Note: 'Server::start' is searched as identifier 'start'; receiver types and lexical bindings are not resolved. Qualification only filters listed definitions.
 Definitions of 'Server::start':
 src/server.rs:L4 method Server::start
 References to 'start': 2 in 1 file
@@ -108,4 +109,73 @@ fn missing_names_and_bad_arguments() {
             "{args}: {result:?}"
         );
     }
+}
+
+#[test]
+fn reports_collisions_even_when_usage_scope_excludes_definitions() {
+    let dir = repo();
+    common::write_tree(
+        dir.path(),
+        &[(
+            "other.rs",
+            "struct Worker;\nimpl Worker { fn start(&self) {} }\n",
+        )],
+    );
+    let out = refs(&dir, json!({ "name": "start", "path": "app" })).unwrap();
+    assert!(
+        out.starts_with(
+            "Ambiguous identifier 'start': 2 indexed definitions across the workspace. \
+             Usages are name matches, not resolved bindings.\n"
+        ),
+        "{out}"
+    );
+    assert!(out.contains("other.rs:L2 method Worker::start"), "{out}");
+    assert!(
+        out.contains("src/server.rs:L4 method Server::start"),
+        "{out}"
+    );
+    assert!(out.contains("app/run.py:2:12 call in run"), "{out}");
+    assert!(!out.contains("src/main.rs:3:12 call"), "{out}");
+
+    let qualified = refs(&dir, json!({ "name": "Server::start" })).unwrap();
+    assert!(
+        qualified.contains("receiver types and lexical bindings are not resolved"),
+        "{qualified}"
+    );
+    assert!(
+        qualified.contains("Ambiguous identifier 'start': 2"),
+        "{qualified}"
+    );
+}
+
+#[test]
+fn ambiguity_candidates_are_bounded_and_do_not_consume_usage_limit() {
+    let dir = tempfile::tempdir().unwrap();
+    for i in 0..12 {
+        common::write_tree(
+            dir.path(),
+            &[(&format!("def{i:02}.py"), "def run():\n    pass\n")],
+        );
+    }
+    common::write_tree(dir.path(), &[("use.py", "run()\nrun()\n")]);
+    let out = refs(&dir, json!({ "name": "run", "max_results": 1 })).unwrap();
+    assert!(out.contains("Ambiguous identifier 'run': 12"), "{out}");
+    assert!(out.contains("def09.py:L1-2 function run"), "{out}");
+    assert!(!out.contains("def10.py:"), "{out}");
+    assert!(out.contains("(2 more definitions;"), "{out}");
+    assert!(out.contains("showing 1 of 2 in 1 file"), "{out}");
+}
+
+#[test]
+fn incomplete_index_does_not_imply_exhaustive_reference_results() {
+    let dir = repo();
+    common::write_tree(dir.path(), &[("large.rs", &" ".repeat(1024 * 1024 + 1))]);
+    let out = refs(&dir, json!({ "name": "start" })).unwrap();
+    assert!(
+        out.starts_with(
+            "Note: the index is incomplete; additional definitions or usages may exist.\n"
+        ),
+        "{out}"
+    );
+    assert!(out.contains("References to 'start': 3 in 2 files"), "{out}");
 }

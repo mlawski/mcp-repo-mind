@@ -76,6 +76,23 @@ If that path is not your project, pass `--root` explicitly.
 
 All tools except `manage_learnings` are marked read-only, so clients can auto-approve them. Paths are relative to the root and cannot escape it.
 
+### Reference matching and ambiguity
+
+`find_references` is syntactic, not a compiler or language server: it matches the last
+identifier segment and does not resolve receiver types, imports or lexical bindings.
+For example, `Server::start` still finds every `start` usage; qualification only
+filters definitions shown with `include_definitions`.
+
+When multiple indexed definitions share a name, the answer warns about ambiguity and
+lists up to 10 candidate definitions. Candidates come from the whole workspace even
+when `path` restricts the usage sites, so searching a consumers-only directory does
+not hide competing definitions. An incomplete index is flagged; even a single indexed
+definition does not prove that usages bind to it.
+
+Repo-map ranking remains heuristic too. A name's reference weight is divided among
+its defining files rather than giving every candidate the full weight, preventing
+common names from amplifying their influence merely because they have many definitions.
+
 ### What gets indexed
 
 Rust, Python, JavaScript, TypeScript (including TSX), C, C++ (`.h` headers parse as C++) and Go.
