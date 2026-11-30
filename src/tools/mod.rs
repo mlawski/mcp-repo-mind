@@ -11,6 +11,7 @@ pub mod registry;
 pub mod repo_map;
 pub mod search;
 pub mod shared;
+pub mod text_search;
 
 pub use registry::{Behavior, Tool, ToolError, ToolRegistry, ToolSpec};
 
@@ -41,6 +42,7 @@ pub fn build_registry(ctx: &Arc<AppContext>) -> Result<ToolRegistry> {
     ))?;
     registry.register(git_context::GitContextTool::new(Arc::clone(ctx)))?;
     registry.register(search::SearchSymbolsTool::new(Arc::clone(ctx)))?;
+    registry.register(text_search::TextSearchTool::new(Arc::clone(ctx)))?;
     registry.register(learnings::LearningsTool::new(Arc::clone(ctx)))?;
     Ok(registry)
 }

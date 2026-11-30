@@ -16,13 +16,14 @@ use tempfile::TempDir;
 const LIB: &str =
     "pub fn helper() -> u32 {\n    1\n}\n\npub fn entry() -> u32 {\n    helper() + 1\n}\n";
 
-const TOOLS: [&str; 7] = [
+const TOOLS: [&str; 8] = [
     "get_repo_map",
     "get_file_skeleton",
     "read_symbol_source",
     "find_references",
     "get_git_context",
     "search_symbols",
+    "search_text",
     "manage_learnings",
 ];
 
@@ -182,7 +183,7 @@ fn legacy_session_lists_and_calls_every_tool() {
         .iter()
         .map(|t| t["annotations"]["readOnlyHint"] == true)
         .collect();
-    assert_eq!(read_only, [true, true, true, true, true, true, false]);
+    assert_eq!(read_only, [true, true, true, true, true, true, true, false]);
 
     let (map, error) = server.call(3, "get_repo_map", json!({}), None);
     assert!(!error && map.contains("src/lib.rs"), "{map}");
@@ -215,6 +216,16 @@ fn legacy_session_lists_and_calls_every_tool() {
     }
     let (found, error) = server.call(8, "search_symbols", json!({ "query": "help" }), None);
     assert!(!error && found.contains("helper"), "{found}");
+    let (text, error) = server.call(
+        12,
+        "search_text",
+        json!({ "query": "helper() + 1", "path": "src" }),
+        None,
+    );
+    assert!(
+        !error && text.contains("src/lib.rs:6:5:     helper() + 1"),
+        "{text}"
+    );
     let (stored, error) = server.call(
         9,
         "manage_learnings",

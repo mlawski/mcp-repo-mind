@@ -4,6 +4,7 @@ A local [Model Context Protocol](https://modelcontextprotocol.io) server that gi
 
 - **Repo maps.** Tree-sitter parses the code, a PageRank over the symbol reference graph ranks definitions, and the most important signatures are rendered within a token budget, in the style of Aider's repo map.
 - **Targeted reads.** File skeletons, single-symbol source, references and fuzzy symbol search, so agents stop reading whole files.
+- **Text search.** Bounded literal search across code, documentation and configuration, even in languages that are not indexed.
 - **Git context.** Uncommitted changes and recent commits, mapped to the functions and types they touch, followed by the stored learnings about that code so stale ones get fixed.
 - **Learnings.** Decisions, conventions, bugs and gotchas stored in a local SQLite database with full-text search, tied to files and symbols.
 - **Token savings.** Every targeted read is compared with reading the files it covers whole, and `mcp-repo-mind gain` shows the running total.
@@ -57,7 +58,7 @@ gain options:
 Command-line options win over environment variables. Logs go to stderr; stdout carries only protocol messages. At startup the server logs the root it indexes:
 
 ```text
-[mcp-repo-mind] INFO serving 7 tool(s) for /home/me/projects/app
+[mcp-repo-mind] INFO serving 8 tool(s) for /home/me/projects/app
 ```
 
 If that path is not your project, pass `--root` explicitly.
@@ -72,6 +73,7 @@ If that path is not your project, pass `--root` explicitly.
 | `find_references` | `name`, `path?`, `include_definitions?`, `max_results?` (default 50) | Every use of an identifier as `file:line:column kind in enclosing_symbol: code`. |
 | `get_git_context` | `mode?` (`uncommitted` or `recent`), `commits?` (default 3), `path?` | Changed files with added and removed line counts and the symbols each change touches, then the stored learnings about those files and symbols. |
 | `search_symbols` | `query`, `kind?`, `path?`, `limit?` (default 20) | Definitions whose names fuzzy-match `query`, best first. |
+| `search_text` | `query`, `path?`, `case_sensitive?` (default true), `max_results?` (default 50) | Literal matches in repository text as `path:line:byte-column: snippet`, one result per matching line. |
 | `manage_learnings` | `action` (`query`, `store` or `delete`), then per action | Search, record, edit or invalidate project learnings. |
 
 All tools except `manage_learnings` are marked read-only, so clients can auto-approve them. Paths are relative to the root and cannot escape it.
@@ -103,6 +105,27 @@ The file walk:
 - indexes at most 20,000 files and skips files over 1 MiB
 
 The index is built on a background thread at startup, so the server answers immediately. After that it refreshes lazily: a tool call re-checks the file system when the last check is more than 2 seconds old, and re-parses only files that changed.
+
+### Repository text search
+
+`search_text` reads files directly rather than using the symbol index. It can find
+configuration keys, error messages, string literals, TODOs and documentation.
+`query` is a nonempty literal on one line (not a regular expression); whitespace
+is significant. `path` restricts the search to one existing file or directory.
+`case_sensitive=false` folds ASCII letters only; non-ASCII text still matches exactly.
+
+It uses the same ignore rules, hidden-file policy and excluded directories as the
+source walk, including skipping `.min.js`, but accepts any file extension.
+Ignored files stay ignored even when explicitly named by `path`; symlinks are not
+followed. Binary files (NUL bytes) and non-UTF-8 files are skipped.
+
+Each call examines at most 20,000 files and 64 MiB of file contents, and skips files
+over 1 MiB. Output is capped at `max_results` matching lines (maximum 500), with one
+1-based byte column for the first match on each line and a snippet of at most 160
+characters plus ellipses, centered near that match. Search stops after discovering
+one extra matching line, so exactly `max_results` results need not mean truncation.
+Incomplete searches and counts of oversized, non-text or unreadable files are reported
+explicitly; errors are also logged to stderr. Narrow `path` to search beyond a scan limit.
 
 ## Learnings
 

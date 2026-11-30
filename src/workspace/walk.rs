@@ -61,19 +61,7 @@ pub struct WalkResult {
 /// Lists indexable source files under the workspace root.
 pub fn walk(workspace: &Workspace, options: &WalkOptions) -> WalkResult {
     let mut result = WalkResult::default();
-    let walker = WalkBuilder::new(workspace.root())
-        .hidden(true)
-        .parents(true)
-        .git_ignore(true)
-        .git_global(true)
-        .git_exclude(true)
-        .require_git(false)
-        .follow_links(false)
-        .add_custom_ignore_filename(IGNORE_FILE)
-        .sort_by_file_name(|a, b| a.cmp(b))
-        .filter_entry(|entry| !is_skipped_dir(entry))
-        .build();
-    for entry in walker {
+    for entry in entries(workspace) {
         let entry = match entry {
             Ok(entry) => entry,
             Err(error) => {
@@ -88,9 +76,6 @@ pub fn walk(workspace: &Workspace, options: &WalkOptions) -> WalkResult {
         let Some(lang) = Lang::from_path(path) else {
             continue;
         };
-        if is_minified(path) {
-            continue;
-        }
         let Some(rel) = workspace.relative(path) else {
             continue;
         };
@@ -119,6 +104,26 @@ pub fn walk(workspace: &Workspace, options: &WalkOptions) -> WalkResult {
     }
     result.files.sort_by(|a, b| a.rel.cmp(&b.rel));
     result
+}
+
+/// Shared discovery rules for source indexing and repository text search.
+pub fn entries(workspace: &Workspace) -> ignore::Walk {
+    WalkBuilder::new(workspace.root())
+        .hidden(true)
+        .parents(true)
+        .git_ignore(true)
+        .git_global(true)
+        .git_exclude(true)
+        .require_git(false)
+        .follow_links(false)
+        .add_custom_ignore_filename(IGNORE_FILE)
+        .sort_by_file_name(|a, b| a.cmp(b))
+        .filter_entry(|entry| {
+            !is_skipped_dir(entry)
+                && !(entry.file_type().is_some_and(|kind| kind.is_file())
+                    && is_minified(entry.path()))
+        })
+        .build()
 }
 
 fn is_skipped_dir(entry: &DirEntry) -> bool {

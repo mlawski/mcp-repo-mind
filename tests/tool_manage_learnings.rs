@@ -61,7 +61,7 @@ fn listed_last_as_a_destructive_tool() {
     let dir = tempdir().unwrap();
     let ctx = common::context(dir.path());
     let registry = build_registry(&ctx).unwrap();
-    assert_eq!(registry.len(), 7);
+    assert_eq!(registry.len(), 8);
     assert_eq!(registry.names().last(), Some(&"manage_learnings"));
     let definition = registry.definitions().pop().unwrap();
     assert_eq!(definition["annotations"]["readOnlyHint"], false);

@@ -17,7 +17,7 @@ Suggested workflow:
 2. get_repo_map: ranked overview of the most important files and symbols.
 3. get_file_skeleton: outline of one file with line numbers, bodies collapsed.
 4. read_symbol_source: exact source of one function/class/type instead of whole files.
-5. find_references / search_symbols: navigate usages and locate symbols by name.
+5. find_references / search_symbols / search_text: navigate usages, symbols and literal text.
 6. get_git_context: uncommitted changes or recent commits.
 7. manage_learnings action=store: record new decisions, gotchas and fixed bugs.";
 

@@ -21,7 +21,7 @@ const EXAMPLES: [&str; 5] = [
 fn readme_documents_every_registered_tool() {
     let dir = tempfile::tempdir().unwrap();
     let registry = build_registry(&common::context(dir.path())).unwrap();
-    assert_eq!(registry.len(), 7);
+    assert_eq!(registry.len(), 8);
     for name in registry.names() {
         assert!(
             README.contains(&format!("`{name}`")),
