@@ -1,6 +1,6 @@
 [package]
 name = "mcp-repo-mind"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "Local-first MCP server: Tree-sitter repository maps and persistent project learnings over stdio"
 license = "Apache-2.0"
